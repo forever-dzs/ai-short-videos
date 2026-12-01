@@ -1,0 +1,93 @@
+.recycle-notice {
+  margin-bottom: 12px;
+}
+
+.recycle-filter-bar {
+  flex-wrap: wrap;
+}
+
+.recycle-resource {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.recycle-resource-preview {
+  width: 46px;
+  height: 46px;
+  flex: 0 0 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid #eef1f5;
+  border-radius: 7px;
+  background: #f8fafc;
+  color: #7b8a9e;
+  font-size: 20px;
+}
+
+.recycle-resource-preview .ant-image,
+.recycle-resource-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.recycle-resource-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.recycle-resource-copy strong {
+  overflow: hidden;
+  color: #253047;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recycle-resource-copy span,
+.recycle-counts,
+.recycle-expiry span {
+  color: #7b8798;
+  font-size: 10px;
+}
+
+.recycle-expiry {
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.recycle-expiry .ant-tag {
+  margin: 0;
+  font-size: 10px;
+  line-height: 17px;
+}
+
+.recycle-detail-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.recycle-detail-heading > div {
+  min-width: 0;
+}
+
+.recycle-detail-heading span {
+  color: #7b8798;
+  font-size: 10px;
+}
+
+.recycle-detail-heading h3 {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+  font-size: 17px;
+}

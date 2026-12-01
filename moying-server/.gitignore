@@ -1,0 +1,16 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+pytest-cache-files-*/
+.coverage
+htmlcov/
+.ruff_cache/
+.mypy_cache/
+build/
+dist/
+*.egg-info/
+tests/.tmp/
+.tmp/
+

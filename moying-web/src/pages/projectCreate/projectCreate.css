@@ -1,0 +1,252 @@
+﻿.create-page-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 18px;
+  align-items: start;
+}
+
+.create-main-stack,
+.create-side,
+.drawer-stack,
+.dialog-stack,
+.prompt-dialog-stack,
+.settings-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.upload-section {
+  min-width: 0;
+}
+
+.novel-uploader .ant-upload-drag {
+  min-height: 190px;
+  border-radius: 10px;
+  background: #fbfcff;
+}
+
+.novel-uploader .ant-upload-drag-icon .anticon {
+  color: var(--blue) !important;
+  font-size: 34px !important;
+}
+
+.uploaded-novel-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fafbfd;
+}
+
+.uploaded-novel-icon {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #e5e8ee;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--blue);
+}
+
+.uploaded-novel-meta {
+  min-width: 0;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.uploaded-novel-meta span {
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+.uploaded-novel-state {
+  width: 220px;
+}
+
+.uploaded-novel-state span {
+  color: var(--text-3);
+  font-size: 10px;
+}
+
+.chapter-panel {
+  margin-top: 14px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+
+.chapter-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 15px;
+  background: #fafbfd;
+}
+
+.chapter-panel-head h3 {
+  margin: 0 0 3px;
+  font-size: 13px;
+}
+
+.chapter-panel-head span {
+  color: var(--text-3);
+  font-size: 10px;
+}
+
+.chapter-list {
+  max-height: 270px;
+  overflow: auto;
+}
+
+.chapter-row {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 15px;
+  border-top: 1px solid #f4f5f7;
+  font-size: 12px;
+}
+
+.chapter-index {
+  width: 28px;
+  color: #9ba1ad;
+  font-family: Consolas, monospace;
+  font-size: 10px;
+}
+
+.chapter-lock {
+  color: #b7bcc6;
+  font-size: 10px;
+}
+
+.chapter-words {
+  margin-left: auto;
+  color: var(--text-3);
+  font-size: 10px;
+}
+
+.create-flow-card,
+.info-card {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fff;
+}
+
+.create-flow-card h3 {
+  margin: 0 0 14px;
+  font-size: 14px;
+}
+
+.create-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.create-step {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.step-done {
+  color: #52c41a;
+}
+
+.step-active {
+  color: var(--blue);
+}
+
+.step-error {
+  color: #ff4d4f;
+}
+
+.step-idle {
+  width: 14px;
+  height: 14px;
+  border: 1px solid #d9d9d9;
+  border-radius: 50%;
+}
+
+.create-job-panel {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.create-flow-note,
+.info-card p {
+  margin: 14px 0 0;
+  color: var(--text-3);
+  font-size: 10px;
+  line-height: 1.8;
+}
+
+.info-card ol {
+  margin: 12px 0 0;
+  padding-left: 18px;
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 2;
+}
+
+.parse-progress-panel {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid #d6e4ff;
+  border-radius: 8px;
+  background: #f7faff;
+}
+
+.parse-progress-copy {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.parse-progress-copy strong {
+  color: var(--blue);
+  font-variant-numeric: tabular-nums;
+}
+
+.create-action-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.form-submit-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.form-submit-row .muted-text {
+  text-align: center;
+}
+
+@media (max-width: 1100px) {
+  .create-page-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+

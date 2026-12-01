@@ -1,0 +1,254 @@
+.prompt-snapshot-alert {
+  margin-bottom: 12px;
+  padding: 7px 11px;
+}
+
+.prompt-snapshot-alert .ant-alert-icon {
+  margin-top: 1px;
+  font-size: 13px;
+}
+
+.prompt-snapshot-alert .ant-alert-message {
+  margin-bottom: 1px;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.prompt-snapshot-alert .ant-alert-description {
+  font-size: 9px;
+  line-height: 1.45;
+}
+
+.prompt-workbench {
+  display: grid;
+  grid-template-columns: 272px minmax(0, 1fr);
+  align-items: start;
+  gap: 18px;
+}
+
+.prompt-nav {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.prompt-nav-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 8px;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.prompt-nav-item {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  padding: 12px;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.prompt-nav-item:hover {
+  background: #f6f8fb;
+}
+
+.prompt-nav-item.is-active {
+  border-color: #cfe0f8;
+  background: #f3f8ff;
+}
+
+.prompt-nav-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.prompt-nav-copy strong {
+  color: var(--text-1);
+  font-size: 13px;
+}
+
+.prompt-nav-copy small {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: 10px;
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.prompt-nav-item .ant-tag {
+  flex: none;
+  margin: 0;
+  font-size: 9px;
+}
+
+.prompt-editor {
+  min-width: 0;
+}
+
+.prompt-editor-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 16px;
+}
+
+.prompt-editor-head h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.prompt-editor-head p {
+  max-width: 720px;
+  margin: 7px 0 0;
+  color: var(--text-3);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.prompt-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.prompt-title-row .ant-tag {
+  margin: 0;
+  font-size: 9px;
+}
+
+.prompt-editor-actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+.prompt-editor-actions .ant-btn {
+  padding-inline: 8px;
+  font-size: 11px;
+}
+
+.prompt-editor-actions .prompt-restore-button {
+  color: #6b7788;
+}
+
+.prompt-editor-actions .prompt-restore-button:hover:not(:disabled) {
+  color: #435064;
+  background: #f3f5f8;
+}
+
+.prompt-editor-actions .prompt-save-button {
+  color: var(--blue);
+  font-weight: 600;
+}
+
+.prompt-editor-actions .prompt-save-button:hover:not(:disabled) {
+  color: #0958d9;
+  background: #eef5ff;
+}
+
+.prompt-variable-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.prompt-variable-row > span {
+  color: var(--text-2);
+  font-size: 11px;
+}
+
+.prompt-variable-row .ant-tag {
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 9px;
+}
+
+.prompt-variable-row small {
+  margin-left: auto;
+  color: var(--text-3);
+  font-size: 9px;
+}
+
+.prompt-editor-textarea {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.7;
+  resize: vertical;
+}
+
+.prompt-editor .ant-alert {
+  margin-bottom: 10px;
+}
+
+.prompt-locked-rules {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-left: 3px solid #91a9c8;
+  background: #f7f9fc;
+}
+
+.prompt-locked-rules strong {
+  color: var(--text-2);
+  font-size: 11px;
+}
+
+.prompt-locked-rules ul {
+  margin: 7px 0 0;
+  padding-left: 18px;
+  color: var(--text-3);
+  font-size: 10px;
+  line-height: 1.7;
+}
+
+@media (max-width: 900px) {
+  .prompt-workbench {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .prompt-nav {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  }
+
+  .prompt-nav-heading {
+    grid-column: 1 / -1;
+  }
+
+  .prompt-editor-head {
+    flex-direction: column;
+  }
+
+  .prompt-editor-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+
+@media (max-width: 560px) {
+  .prompt-editor-actions {
+    flex-direction: column-reverse;
+  }
+
+  .prompt-editor-actions .ant-btn {
+    width: 100%;
+  }
+}

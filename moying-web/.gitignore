@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.tmp/
+.chrome-profile*/
+coverage/
+*.log

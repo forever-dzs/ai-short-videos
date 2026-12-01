@@ -1,0 +1,630 @@
+CREATE TABLE event_cursors (
+	stream_name VARCHAR(64) NOT NULL, 
+	last_id BIGINT DEFAULT '0' NOT NULL, 
+	CONSTRAINT pk_event_cursors PRIMARY KEY (stream_name)
+);
+CREATE TABLE users (
+	email VARCHAR(320) NOT NULL, 
+	password_hash VARCHAR(255) NOT NULL, 
+	status VARCHAR(24) DEFAULT 'ACTIVE' NOT NULL, 
+	email_verified_at TIMESTAMP WITH TIME ZONE, 
+	last_login_at TIMESTAMP WITH TIME ZONE, 
+	id UUID NOT NULL, 
+	created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+	updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+	CONSTRAINT pk_users PRIMARY KEY (id), 
+	CONSTRAINT ck_users_status CHECK (status IN ('ACTIVE','DISABLED','PENDING'))
+);
+CREATE UNIQUE INDEX uq_users_email_lower ON users (lower(email));
+CREATE TABLE auth_sessions (
+	user_id UUID NOT NULL, 
+	refresh_token_hash CHAR(64) NOT NULL, 
+	token_family_id UUID NOT NULL, 
+	expires_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+	revoked_at TIMESTAMP WITH TIME ZONE, 
+	replaced_by_session_id UUID, 
+	user_agent VARCHAR(512), 
+	ip_hash CHAR(64), 
+	created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+	last_used_at TIMESTAMP WITH TIME ZONE, 
+	id UUID NOT NULL, 
+	CONSTRAINT pk_auth_sessions PRIMARY KEY (id), 
+	CONSTRAINT fk_auth_sessions_user_id_users FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_auth_sessions_replaced_by_session_id_auth_sessions FOREIGN KEY(replaced_by_session_id) REFERENCES auth_sessions (id) ON DELETE RESTRICT
+);
+CREATE INDEX idx_auth_sessions_user_active ON auth_sessions (user_id, expires_at) WHERE revoked_at IS NULL;
+CREATE UNIQUE INDEX uq_auth_sessions_token_hash ON auth_sessions (refresh_token_hash);
+CREATE TABLE deletion_batches (
+	user_id UUID NOT NULL, 
+	resource_type VARCHAR(32) NOT NULL, 
+	resource_id UUID NOT NULL, 
+	status VARCHAR(24) NOT NULL, 
+	requested_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL, 
+	completed_at TIMESTAMP WITH TIME ZONE, 
+	purge_after TIMESTAMP WITH TIME ZONE, 
+	result_payload JSONB DEFAULT '{}' NOT NULL, 
+	id UUID NOT NULL, 
+	CONSTRAINT pk_deletion_batches PRIMARY KEY (id), 
+	CONSTRAINT fk_deletion_batches_user_id_users FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE RESTRICT
+);
+CREATE INDEX idx_deletion_batches_user_status ON deletion_batches (user_id, status, requested_at DESC);
+CREATE TABLE idempotency_records (
+	user_id UUID NOT NULL, 
+	endpoint VARCHAR(255) NOT NULL, 
+	idempotency_key VARCHAR(128) NOT NULL, 
+	request_hash CHAR(64) NOT NULL, 
+	state VARCHAR(16) DEFAULT 'IN_PROGRESS' NOT NULL, 
+	response_status INTEGER, 
+	response_payload JSONB, 
+	resource_ids JSONB, 
+	created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL, 
+	completed_at TIMESTAMP WITH TIME ZONE, 
+	expires_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+	id UUID NOT NULL, 
+	CONSTRAINT pk_idempotency_records PRIMARY KEY (id), 
+	CONSTRAINT uq_idempotency_scope UNIQUE (user_id, endpoint, idempotency_key), 
+	CONSTRAINT ck_idempotency_state CHECK (state IN ('IN_PROGRESS','COMPLETED','FAILED')), 
+	CONSTRAINT fk_idempotency_records_user_id_users FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE RESTRICT
+);
+CREATE INDEX idx_idempotency_expiry ON idempotency_records (expires_at);
+CREATE TABLE model_configs (
+	user_id UUID NOT NULL, 
+	provider VARCHAR(64) NOT NULL, 
+	model_type VARCHAR(16) NOT NULL, 
+	model_name VARCHAR(128) NOT NULL, 
+	base_url TEXT, 
+	api_key_encrypted TEXT NOT NULL, 
+	enabled BOOLEAN DEFAULT true NOT NULL, 
+	is_default BOOLEAN DEFAULT false NOT NULL, 
+	last_test_status VARCHAR(24), 
+	last_test_latency_ms INTEGER, 
+	last_test_error_code VARCHAR(100), 
+	last_tested_at TIMESTAMP WITH TIME ZONE, 
+	deleted_at TIMESTAMP WITH TIME ZONE, 
+	id UUID NOT NULL, 
+	created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+	updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+	CONSTRAINT pk_model_configs PRIMARY KEY (id), 
+	CONSTRAINT ck_model_configs_type CHECK (model_type IN ('LLM','IMAGE','VIDEO')), 
+	CONSTRAINT fk_model_configs_user_id_users FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE RESTRICT
+);
+CREATE INDEX idx_model_configs_user_type ON model_configs (user_id, model_type) WHERE deleted_at IS NULL;
+CREATE UNIQUE INDEX uq_model_configs_default_active ON model_configs (user_id, model_type) WHERE is_default AND deleted_at IS NULL;
+CREATE TABLE projects (
+	user_id UUID NOT NULL, 
+	name VARCHAR(160) NOT NULL, 
+	description TEXT, 
+	status VARCHAR(24) DEFAULT 'ACTIVE' NOT NULL, 
+	deleted_at TIMESTAMP WITH TIME ZONE, 
+	deleted_by UUID, 
+	deletion_batch_id UUID, 
+	purge_after TIMESTAMP WITH TIME ZONE, 
+	id UUID NOT NULL, 
+	created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+	updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+	CONSTRAINT pk_projects PRIMARY KEY (id), 
+	CONSTRAINT ck_projects_status CHECK (status IN ('ACTIVE','ARCHIVED')), 
+	CONSTRAINT fk_projects_user_id_users FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_projects_deleted_by_users FOREIGN KEY(deleted_by) REFERENCES users (id) ON DELETE RESTRICT
+);
+CREATE INDEX idx_projects_user_created ON projects (user_id, created_at DESC) WHERE deleted_at IS NULL;
+CREATE TABLE user_preferences (
+	user_id UUID NOT NULL, 
+	default_aspect_ratio VARCHAR(16) DEFAULT '9:16' NOT NULL, 
+	default_episode_count INTEGER DEFAULT '20' NOT NULL, 
+	default_episode_duration_sec INTEGER DEFAULT '90' NOT NULL, 
+	default_shot_duration_sec INTEGER DEFAULT '15' NOT NULL, 
+	default_duration_strategy VARCHAR(24) DEFAULT 'AI_ADAPTIVE' NOT NULL, 
+	id UUID NOT NULL, 
+	created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+	updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+	CONSTRAINT pk_user_preferences PRIMARY KEY (id), 
+	CONSTRAINT uq_user_preferences_user_id UNIQUE (user_id), 
+	CONSTRAINT ck_preferences_episode_count CHECK (default_episode_count BETWEEN 1 AND 60), 
+	CONSTRAINT ck_preferences_episode_duration CHECK (default_episode_duration_sec BETWEEN 1 AND 3600), 
+	CONSTRAINT ck_preferences_shot_duration CHECK (default_shot_duration_sec BETWEEN 3 AND 30), 
+	CONSTRAINT ck_preferences_strategy CHECK (default_duration_strategy IN ('AI_ADAPTIVE','FIXED')), 
+	CONSTRAINT fk_user_preferences_user_id_users FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE RESTRICT
+);
+CREATE TABLE jobs (
+	user_id UUID NOT NULL, 
+	project_id UUID, 
+	parent_job_id UUID, 
+	job_type VARCHAR(64) NOT NULL, 
+	status VARCHAR(32) DEFAULT 'PENDING' NOT NULL, 
+	stage VARCHAR(100), 
+	progress NUMERIC(5, 2), 
+	waiting_reason VARCHAR(100), 
+	input_payload JSONB NOT NULL, 
+	output_payload JSONB, 
+	error_code VARCHAR(100), 
+	error_message TEXT, 
+	worker_id VARCHAR(128), 
+	queue_name VARCHAR(100) DEFAULT 'moying' NOT NULL, 
+	priority INTEGER DEFAULT '0' NOT NULL, 
+	attempt_no INTEGER DEFAULT '0' NOT NULL, 
+	max_attempts INTEGER DEFAULT '3' NOT NULL, 
+	lease_expires_at TIMESTAMP WITH TIME ZONE, 
+	last_heartbeat_at TIMESTAMP WITH TIME ZONE, 
+	cancel_requested_at TIMESTAMP WITH TIME ZONE, 
+	cancelled_at TIMESTAMP WITH TIME ZONE, 
+	started_at TIMESTAMP WITH TIME ZONE, 
+	finished_at TIMESTAMP WITH TIME ZONE, 
+	id UUID NOT NULL, 
+	created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+	updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+	CONSTRAINT pk_jobs PRIMARY KEY (id), 
+	CONSTRAINT ck_jobs_status CHECK (status IN ('PENDING','QUEUED','RUNNING','WAITING_PROVIDER','WAITING_REVIEW','CANCELLING','SUCCEEDED','FAILED','CANCELLED')), 
+	CONSTRAINT ck_jobs_progress CHECK (progress IS NULL OR progress BETWEEN 0 AND 100), 
+	CONSTRAINT ck_jobs_attempts CHECK (attempt_no >= 0 AND max_attempts > 0), 
+	CONSTRAINT fk_jobs_user_id_users FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_jobs_project_id_projects FOREIGN KEY(project_id) REFERENCES projects (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_jobs_parent_job_id_jobs FOREIGN KEY(parent_job_id) REFERENCES jobs (id) ON DELETE RESTRICT
+);
+CREATE INDEX idx_jobs_dispatch ON jobs (status, priority DESC, created_at) WHERE status IN ('PENDING','QUEUED');
+CREATE INDEX idx_jobs_status_lease ON jobs (status, lease_expires_at);
+CREATE INDEX idx_jobs_user_status_created ON jobs (user_id, status, created_at DESC);
+CREATE TABLE media_objects (
+	user_id UUID NOT NULL, 
+	project_id UUID, 
+	storage_provider VARCHAR(32) DEFAULT 'MINIO' NOT NULL, 
+	bucket VARCHAR(128) NOT NULL, 
+	storage_key TEXT NOT NULL, 
+	original_filename VARCHAR(255), 
+	mime_type VARCHAR(128) NOT NULL, 
+	size_bytes BIGINT NOT NULL, 
+	sha256 CHAR(64), 
+	media_type VARCHAR(32) NOT NULL, 
+	status VARCHAR(24) DEFAULT 'UPLOADING' NOT NULL, 
+	aigc_label_required BOOLEAN DEFAULT false NOT NULL, 
+	label_payload JSONB, 
+	label_policy_version VARCHAR(64), 
+	label_applied_at TIMESTAMP WITH TIME ZONE, 
+	label_status VARCHAR(24) DEFAULT 'PENDING' NOT NULL, 
+	content_identifier VARCHAR(255), 
+	derived_from_media_object_id UUID, 
+	retention_until TIMESTAMP WITH TIME ZONE, 
+	deleted_at TIMESTAMP WITH TIME ZONE, 
+	id UUID NOT NULL, 
+	created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+	updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+	CONSTRAINT pk_media_objects PRIMARY KEY (id), 
+	CONSTRAINT uq_media_objects_storage_key UNIQUE (storage_key), 
+	CONSTRAINT ck_media_objects_size CHECK (size_bytes >= 0), 
+	CONSTRAINT ck_media_objects_status CHECK (status IN ('UPLOADING','READY','FAILED','DELETE_PENDING','DELETED')), 
+	CONSTRAINT ck_media_objects_label_status CHECK (label_status IN ('PENDING','PROCESSING','APPLIED','FAILED')), 
+	CONSTRAINT ck_media_objects_label_applied CHECK (label_status <> 'APPLIED' OR (label_applied_at IS NOT NULL AND label_policy_version IS NOT NULL)), 
+	CONSTRAINT ck_media_objects_derived_not_self CHECK (derived_from_media_object_id IS NULL OR derived_from_media_object_id <> id), 
+	CONSTRAINT fk_media_objects_user_id_users FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_media_objects_project_id_projects FOREIGN KEY(project_id) REFERENCES projects (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_media_objects_derived_from_media_object_id_media_objects FOREIGN KEY(derived_from_media_object_id) REFERENCES media_objects (id) ON DELETE RESTRICT
+);
+CREATE INDEX idx_media_objects_derived_from ON media_objects (derived_from_media_object_id) WHERE derived_from_media_object_id IS NOT NULL;
+CREATE INDEX idx_media_objects_owner ON media_objects (user_id, project_id);
+CREATE INDEX idx_media_objects_retention ON media_objects (retention_until) WHERE status='READY';
+CREATE TABLE graph_runs (
+	job_id UUID NOT NULL, 
+	graph_name VARCHAR(100) NOT NULL, 
+	graph_version VARCHAR(64) NOT NULL, 
+	status VARCHAR(24) NOT NULL, 
+	checkpoint_ref TEXT, 
+	input_snapshot JSONB NOT NULL, 
+	output_snapshot JSONB, 
+	started_at TIMESTAMP WITH TIME ZONE, 
+	finished_at TIMESTAMP WITH TIME ZONE, 
+	created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL, 
+	id UUID NOT NULL, 
+	CONSTRAINT pk_graph_runs PRIMARY KEY (id), 
+	CONSTRAINT fk_graph_runs_job_id_jobs FOREIGN KEY(job_id) REFERENCES jobs (id) ON DELETE RESTRICT
+);
+CREATE INDEX idx_graph_runs_job ON graph_runs (job_id, created_at DESC);
+CREATE TABLE job_attempts (
+	job_id UUID NOT NULL, 
+	attempt_no INTEGER NOT NULL, 
+	worker_id VARCHAR(128), 
+	status VARCHAR(24) NOT NULL, 
+	stage VARCHAR(100), 
+	input_snapshot JSONB NOT NULL, 
+	output_snapshot JSONB, 
+	error_code VARCHAR(100), 
+	error_message TEXT, 
+	started_at TIMESTAMP WITH TIME ZONE, 
+	finished_at TIMESTAMP WITH TIME ZONE, 
+	created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL, 
+	id UUID NOT NULL, 
+	CONSTRAINT pk_job_attempts PRIMARY KEY (id), 
+	CONSTRAINT uq_job_attempt_no UNIQUE (job_id, attempt_no), 
+	CONSTRAINT ck_job_attempt_no CHECK (attempt_no > 0), 
+	CONSTRAINT fk_job_attempts_job_id_jobs FOREIGN KEY(job_id) REFERENCES jobs (id) ON DELETE RESTRICT
+);
+CREATE TABLE novels (
+	project_id UUID NOT NULL, 
+	media_object_id UUID NOT NULL, 
+	title VARCHAR(255) NOT NULL, 
+	original_filename VARCHAR(255) NOT NULL, 
+	parse_status VARCHAR(24) DEFAULT 'UPLOADING' NOT NULL, 
+	parsed_text_hash CHAR(64), 
+	parsed_text TEXT, 
+	parsed_metadata JSONB DEFAULT '{}' NOT NULL, 
+	deleted_at TIMESTAMP WITH TIME ZONE, 
+	id UUID NOT NULL, 
+	created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+	updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+	CONSTRAINT pk_novels PRIMARY KEY (id), 
+	CONSTRAINT ck_novels_parse_status CHECK (parse_status IN ('UPLOADING','UPLOADED','PARSING','PARSED','FAILED')), 
+	CONSTRAINT fk_novels_project_id_projects FOREIGN KEY(project_id) REFERENCES projects (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_novels_media_object_id_media_objects FOREIGN KEY(media_object_id) REFERENCES media_objects (id) ON DELETE RESTRICT
+);
+CREATE INDEX idx_novels_project_created ON novels (project_id, created_at DESC) WHERE deleted_at IS NULL;
+CREATE TABLE provider_tasks (
+	job_id UUID NOT NULL, 
+	provider VARCHAR(64) NOT NULL, 
+	model_name VARCHAR(128) NOT NULL, 
+	provider_task_id VARCHAR(255), 
+	status VARCHAR(32) DEFAULT 'CREATED' NOT NULL, 
+	attempt_no INTEGER DEFAULT '1' NOT NULL, 
+	request_payload JSONB NOT NULL, 
+	response_payload JSONB, 
+	result_payload JSONB, 
+	error_code VARCHAR(100), 
+	error_message TEXT, 
+	next_poll_at TIMESTAMP WITH TIME ZONE, 
+	last_polled_at TIMESTAMP WITH TIME ZONE, 
+	submitted_at TIMESTAMP WITH TIME ZONE, 
+	finished_at TIMESTAMP WITH TIME ZONE, 
+	id UUID NOT NULL, 
+	created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+	updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+	CONSTRAINT pk_provider_tasks PRIMARY KEY (id), 
+	CONSTRAINT ck_provider_tasks_status CHECK (status IN ('CREATED','SUBMITTED','RUNNING','SUCCEEDED','FAILED','CANCEL_REQUESTED','CANCELLED','UNKNOWN')), 
+	CONSTRAINT ck_provider_tasks_attempt CHECK (attempt_no > 0), 
+	CONSTRAINT fk_provider_tasks_job_id_jobs FOREIGN KEY(job_id) REFERENCES jobs (id) ON DELETE RESTRICT
+);
+CREATE INDEX idx_provider_tasks_job ON provider_tasks (job_id, created_at);
+CREATE INDEX idx_provider_tasks_poll ON provider_tasks (status, next_poll_at) WHERE status IN ('SUBMITTED','RUNNING','UNKNOWN');
+CREATE UNIQUE INDEX uq_provider_tasks_external_id ON provider_tasks (provider, provider_task_id) WHERE provider_task_id IS NOT NULL;
+CREATE TABLE sse_events (
+	id BIGSERIAL NOT NULL, 
+	user_id UUID NOT NULL, 
+	project_id UUID, 
+	job_id UUID, 
+	event_type VARCHAR(100) NOT NULL, 
+	payload JSONB NOT NULL, 
+	created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL, 
+	expires_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+	CONSTRAINT pk_sse_events PRIMARY KEY (id), 
+	CONSTRAINT fk_sse_events_user_id_users FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_sse_events_project_id_projects FOREIGN KEY(project_id) REFERENCES projects (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_sse_events_job_id_jobs FOREIGN KEY(job_id) REFERENCES jobs (id) ON DELETE RESTRICT
+);
+CREATE INDEX idx_sse_events_expires ON sse_events (expires_at);
+CREATE INDEX idx_sse_events_job_id ON sse_events (job_id, id);
+CREATE INDEX idx_sse_events_user_id ON sse_events (user_id, id);
+CREATE TABLE cost_records (
+	user_id UUID NOT NULL, 
+	project_id UUID, 
+	job_id UUID, 
+	provider_task_id UUID, 
+	provider VARCHAR(64) NOT NULL, 
+	model_name VARCHAR(128) NOT NULL, 
+	model_type VARCHAR(16) NOT NULL, 
+	usage_type VARCHAR(32) NOT NULL, 
+	input_tokens BIGINT, 
+	output_tokens BIGINT, 
+	image_count INTEGER, 
+	video_seconds NUMERIC(12, 3), 
+	amount NUMERIC(18, 8) NOT NULL, 
+	currency CHAR(3) NOT NULL, 
+	source VARCHAR(24) NOT NULL, 
+	price_version VARCHAR(64), 
+	recorded_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL, 
+	created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL, 
+	id UUID NOT NULL, 
+	CONSTRAINT pk_cost_records PRIMARY KEY (id), 
+	CONSTRAINT ck_cost_records_amount CHECK (amount >= 0), 
+	CONSTRAINT ck_cost_records_source CHECK (source IN ('ESTIMATED','PROVIDER_REPORTED')), 
+	CONSTRAINT fk_cost_records_user_id_users FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_cost_records_project_id_projects FOREIGN KEY(project_id) REFERENCES projects (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_cost_records_job_id_jobs FOREIGN KEY(job_id) REFERENCES jobs (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_cost_records_provider_task_id_provider_tasks FOREIGN KEY(provider_task_id) REFERENCES provider_tasks (id) ON DELETE RESTRICT
+);
+CREATE INDEX idx_cost_records_job ON cost_records (job_id, recorded_at DESC);
+CREATE INDEX idx_cost_records_user_project_time ON cost_records (user_id, project_id, recorded_at DESC);
+CREATE TABLE novel_chapters (
+	novel_id UUID NOT NULL, 
+	seq INTEGER NOT NULL, 
+	title VARCHAR(255) NOT NULL, 
+	content TEXT NOT NULL, 
+	content_hash CHAR(64) NOT NULL, 
+	word_count INTEGER DEFAULT '0' NOT NULL, 
+	created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL, 
+	id UUID NOT NULL, 
+	CONSTRAINT pk_novel_chapters PRIMARY KEY (id), 
+	CONSTRAINT uq_novel_chapters_seq UNIQUE (novel_id, seq), 
+	CONSTRAINT ck_novel_chapters_seq CHECK (seq > 0), 
+	CONSTRAINT fk_novel_chapters_novel_id_novels FOREIGN KEY(novel_id) REFERENCES novels (id) ON DELETE RESTRICT
+);
+CREATE TABLE scripts (
+	project_id UUID NOT NULL, 
+	source_novel_id UUID, 
+	title VARCHAR(255) NOT NULL, 
+	current_version INTEGER DEFAULT '1' NOT NULL, 
+	content_markdown TEXT DEFAULT '' NOT NULL, 
+	content_json JSONB DEFAULT '{}' NOT NULL, 
+	content_hash CHAR(64) NOT NULL, 
+	status VARCHAR(24) DEFAULT 'DRAFT' NOT NULL, 
+	deleted_at TIMESTAMP WITH TIME ZONE, 
+	deleted_by UUID, 
+	deletion_batch_id UUID, 
+	purge_after TIMESTAMP WITH TIME ZONE, 
+	id UUID NOT NULL, 
+	created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+	updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+	CONSTRAINT pk_scripts PRIMARY KEY (id), 
+	CONSTRAINT ck_scripts_version CHECK (current_version > 0), 
+	CONSTRAINT fk_scripts_project_id_projects FOREIGN KEY(project_id) REFERENCES projects (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_scripts_source_novel_id_novels FOREIGN KEY(source_novel_id) REFERENCES novels (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_scripts_deleted_by_users FOREIGN KEY(deleted_by) REFERENCES users (id) ON DELETE RESTRICT
+);
+CREATE INDEX idx_scripts_project_created ON scripts (project_id, created_at DESC) WHERE deleted_at IS NULL;
+CREATE TABLE assets (
+	user_id UUID NOT NULL, 
+	project_id UUID NOT NULL, 
+	source_script_id UUID, 
+	asset_type VARCHAR(24) NOT NULL, 
+	name VARCHAR(255) NOT NULL, 
+	description TEXT, 
+	status VARCHAR(24) DEFAULT 'ACTIVE' NOT NULL, 
+	current_version INTEGER DEFAULT '1' NOT NULL, 
+	deleted_at TIMESTAMP WITH TIME ZONE, 
+	deleted_by UUID, 
+	deletion_batch_id UUID, 
+	purge_after TIMESTAMP WITH TIME ZONE, 
+	id UUID NOT NULL, 
+	created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+	updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+	CONSTRAINT pk_assets PRIMARY KEY (id), 
+	CONSTRAINT ck_assets_type CHECK (asset_type IN ('CHARACTER','SCENE','PROP')), 
+	CONSTRAINT ck_assets_status CHECK (status IN ('ACTIVE','GENERATING','FAILED')), 
+	CONSTRAINT fk_assets_user_id_users FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_assets_project_id_projects FOREIGN KEY(project_id) REFERENCES projects (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_assets_source_script_id_scripts FOREIGN KEY(source_script_id) REFERENCES scripts (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_assets_deleted_by_users FOREIGN KEY(deleted_by) REFERENCES users (id) ON DELETE RESTRICT
+);
+CREATE INDEX idx_assets_project_type_created ON assets (project_id, asset_type, created_at DESC) WHERE deleted_at IS NULL;
+CREATE INDEX idx_assets_source_script ON assets (source_script_id) WHERE deleted_at IS NULL;
+CREATE TABLE script_versions (
+	script_id UUID NOT NULL, 
+	version_no INTEGER NOT NULL, 
+	content_markdown TEXT NOT NULL, 
+	content_json JSONB NOT NULL, 
+	content_hash CHAR(64) NOT NULL, 
+	source_novel_id UUID, 
+	source_novel_hash CHAR(64), 
+	prompt_key VARCHAR(128), 
+	prompt_version VARCHAR(64), 
+	created_by UUID, 
+	created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL, 
+	id UUID NOT NULL, 
+	CONSTRAINT pk_script_versions PRIMARY KEY (id), 
+	CONSTRAINT uq_script_versions_no UNIQUE (script_id, version_no), 
+	CONSTRAINT ck_script_versions_no CHECK (version_no > 0), 
+	CONSTRAINT fk_script_versions_script_id_scripts FOREIGN KEY(script_id) REFERENCES scripts (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_script_versions_source_novel_id_novels FOREIGN KEY(source_novel_id) REFERENCES novels (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_script_versions_created_by_users FOREIGN KEY(created_by) REFERENCES users (id) ON DELETE RESTRICT
+);
+CREATE TABLE asset_versions (
+	asset_id UUID NOT NULL, 
+	version_no INTEGER NOT NULL, 
+	prompt TEXT, 
+	media_object_id UUID, 
+	metadata JSONB DEFAULT '{}' NOT NULL, 
+	generation_job_id UUID, 
+	created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL, 
+	id UUID NOT NULL, 
+	CONSTRAINT pk_asset_versions PRIMARY KEY (id), 
+	CONSTRAINT uq_asset_versions_no UNIQUE (asset_id, version_no), 
+	CONSTRAINT ck_asset_versions_no CHECK (version_no > 0), 
+	CONSTRAINT fk_asset_versions_asset_id_assets FOREIGN KEY(asset_id) REFERENCES assets (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_asset_versions_media_object_id_media_objects FOREIGN KEY(media_object_id) REFERENCES media_objects (id) ON DELETE RESTRICT
+);
+CREATE TABLE episodes (
+	project_id UUID NOT NULL, 
+	script_id UUID NOT NULL, 
+	episode_no INTEGER NOT NULL, 
+	title VARCHAR(255) NOT NULL, 
+	status VARCHAR(24) DEFAULT 'DRAFT' NOT NULL, 
+	current_version INTEGER DEFAULT '1' NOT NULL, 
+	target_duration_sec INTEGER DEFAULT '90' NOT NULL, 
+	source_script_version_id UUID, 
+	is_orphaned BOOLEAN DEFAULT false NOT NULL, 
+	deleted_at TIMESTAMP WITH TIME ZONE, 
+	deleted_by UUID, 
+	deletion_batch_id UUID, 
+	purge_after TIMESTAMP WITH TIME ZONE, 
+	id UUID NOT NULL, 
+	created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+	updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+	CONSTRAINT pk_episodes PRIMARY KEY (id), 
+	CONSTRAINT ck_episodes_no CHECK (episode_no > 0), 
+	CONSTRAINT ck_episodes_duration CHECK (target_duration_sec > 0), 
+	CONSTRAINT fk_episodes_project_id_projects FOREIGN KEY(project_id) REFERENCES projects (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_episodes_script_id_scripts FOREIGN KEY(script_id) REFERENCES scripts (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_episodes_source_script_version_id_script_versions FOREIGN KEY(source_script_version_id) REFERENCES script_versions (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_episodes_deleted_by_users FOREIGN KEY(deleted_by) REFERENCES users (id) ON DELETE RESTRICT
+);
+CREATE INDEX idx_episodes_project_status ON episodes (project_id, status) WHERE deleted_at IS NULL;
+CREATE UNIQUE INDEX uq_episodes_script_no_active ON episodes (script_id, episode_no) WHERE deleted_at IS NULL;
+CREATE TABLE episode_versions (
+	episode_id UUID NOT NULL, 
+	version_no INTEGER NOT NULL, 
+	content_markdown TEXT NOT NULL, 
+	content_json JSONB NOT NULL, 
+	content_hash CHAR(64) NOT NULL, 
+	target_duration_sec INTEGER NOT NULL, 
+	source_script_version_id UUID, 
+	created_by UUID, 
+	created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL, 
+	id UUID NOT NULL, 
+	CONSTRAINT pk_episode_versions PRIMARY KEY (id), 
+	CONSTRAINT uq_episode_versions_no UNIQUE (episode_id, version_no), 
+	CONSTRAINT ck_episode_versions_no CHECK (version_no > 0), 
+	CONSTRAINT ck_episode_versions_duration CHECK (target_duration_sec > 0), 
+	CONSTRAINT fk_episode_versions_episode_id_episodes FOREIGN KEY(episode_id) REFERENCES episodes (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_episode_versions_source_script_version_id_script_versions FOREIGN KEY(source_script_version_id) REFERENCES script_versions (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_episode_versions_created_by_users FOREIGN KEY(created_by) REFERENCES users (id) ON DELETE RESTRICT
+);
+CREATE TABLE shots (
+	project_id UUID NOT NULL, 
+	episode_id UUID NOT NULL, 
+	shot_no INTEGER NOT NULL, 
+	title VARCHAR(255), 
+	status VARCHAR(24) DEFAULT 'DRAFT' NOT NULL, 
+	current_version INTEGER DEFAULT '1' NOT NULL, 
+	deleted_at TIMESTAMP WITH TIME ZONE, 
+	deleted_by UUID, 
+	deletion_batch_id UUID, 
+	purge_after TIMESTAMP WITH TIME ZONE, 
+	id UUID NOT NULL, 
+	created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+	updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+	CONSTRAINT pk_shots PRIMARY KEY (id), 
+	CONSTRAINT ck_shots_no CHECK (shot_no > 0), 
+	CONSTRAINT ck_shots_status CHECK (status IN ('DRAFT','READY','GENERATING','COMPLETED','FAILED')), 
+	CONSTRAINT fk_shots_project_id_projects FOREIGN KEY(project_id) REFERENCES projects (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_shots_episode_id_episodes FOREIGN KEY(episode_id) REFERENCES episodes (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_shots_deleted_by_users FOREIGN KEY(deleted_by) REFERENCES users (id) ON DELETE RESTRICT
+);
+CREATE INDEX idx_shots_project_episode ON shots (project_id, episode_id) WHERE deleted_at IS NULL;
+CREATE UNIQUE INDEX uq_shots_episode_no_active ON shots (episode_id, shot_no) WHERE deleted_at IS NULL;
+CREATE TABLE shot_versions (
+	shot_id UUID NOT NULL, 
+	version_no INTEGER NOT NULL, 
+	scene_description TEXT NOT NULL, 
+	dialogue TEXT, 
+	camera_movement TEXT, 
+	image_prompt TEXT, 
+	video_prompt TEXT, 
+	duration_sec NUMERIC(6, 2) NOT NULL, 
+	shot_size VARCHAR(32), 
+	review_status VARCHAR(24) DEFAULT 'PENDING' NOT NULL, 
+	source_episode_version_id UUID, 
+	content_hash CHAR(64) NOT NULL, 
+	created_by UUID, 
+	created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL, 
+	id UUID NOT NULL, 
+	CONSTRAINT pk_shot_versions PRIMARY KEY (id), 
+	CONSTRAINT uq_shot_versions_no UNIQUE (shot_id, version_no), 
+	CONSTRAINT ck_shot_versions_duration CHECK (duration_sec > 0), 
+	CONSTRAINT ck_shot_versions_review_status CHECK (review_status IN ('PENDING','APPROVED','NEEDS_REVISION','REJECTED')), 
+	CONSTRAINT fk_shot_versions_shot_id_shots FOREIGN KEY(shot_id) REFERENCES shots (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_shot_versions_source_episode_version_id_episode_versions FOREIGN KEY(source_episode_version_id) REFERENCES episode_versions (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_shot_versions_created_by_users FOREIGN KEY(created_by) REFERENCES users (id) ON DELETE RESTRICT
+);
+CREATE TABLE video_generation_batches (
+	user_id UUID NOT NULL, 
+	project_id UUID NOT NULL, 
+	episode_id UUID NOT NULL, 
+	source_episode_version_id UUID NOT NULL, 
+	job_id UUID, 
+	retry_of_batch_id UUID, 
+	status VARCHAR(24) DEFAULT 'PLANNING' NOT NULL, 
+	input_snapshot JSONB NOT NULL, 
+	deleted_at TIMESTAMP WITH TIME ZONE, 
+	deletion_batch_id UUID, 
+	purge_after TIMESTAMP WITH TIME ZONE, 
+	id UUID NOT NULL, 
+	created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+	updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+	CONSTRAINT pk_video_generation_batches PRIMARY KEY (id), 
+	CONSTRAINT fk_video_generation_batches_user_id_users FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_video_generation_batches_project_id_projects FOREIGN KEY(project_id) REFERENCES projects (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_video_generation_batches_episode_id_episodes FOREIGN KEY(episode_id) REFERENCES episodes (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_video_generation_batches_source_episode_version_id_e_5d03 FOREIGN KEY(source_episode_version_id) REFERENCES episode_versions (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_video_generation_batches_job_id_jobs FOREIGN KEY(job_id) REFERENCES jobs (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_video_generation_batches_retry_of_batch_id_video_gen_c251 FOREIGN KEY(retry_of_batch_id) REFERENCES video_generation_batches (id) ON DELETE RESTRICT
+);
+CREATE INDEX idx_video_batches_episode_created ON video_generation_batches (episode_id, created_at DESC) WHERE deleted_at IS NULL;
+CREATE TABLE episode_videos (
+	user_id UUID NOT NULL, 
+	project_id UUID NOT NULL, 
+	episode_id UUID NOT NULL, 
+	generation_batch_id UUID NOT NULL, 
+	media_object_id UUID, 
+	status VARCHAR(24) DEFAULT 'COMPOSING' NOT NULL, 
+	duration_sec NUMERIC(10, 3), 
+	width INTEGER, 
+	height INTEGER, 
+	codec VARCHAR(64), 
+	downloadable_at TIMESTAMP WITH TIME ZONE, 
+	deleted_at TIMESTAMP WITH TIME ZONE, 
+	deleted_by UUID, 
+	deletion_batch_id UUID, 
+	purge_after TIMESTAMP WITH TIME ZONE, 
+	id UUID NOT NULL, 
+	created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+	updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+	CONSTRAINT pk_episode_videos PRIMARY KEY (id), 
+	CONSTRAINT ck_episode_videos_status CHECK (status IN ('COMPOSING','PROCESSING_LABEL','READY','FAILED')), 
+	CONSTRAINT fk_episode_videos_user_id_users FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_episode_videos_project_id_projects FOREIGN KEY(project_id) REFERENCES projects (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_episode_videos_episode_id_episodes FOREIGN KEY(episode_id) REFERENCES episodes (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_episode_videos_generation_batch_id_video_generation_batches FOREIGN KEY(generation_batch_id) REFERENCES video_generation_batches (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_episode_videos_media_object_id_media_objects FOREIGN KEY(media_object_id) REFERENCES media_objects (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_episode_videos_deleted_by_users FOREIGN KEY(deleted_by) REFERENCES users (id) ON DELETE RESTRICT
+);
+CREATE INDEX idx_episode_videos_episode_created ON episode_videos (episode_id, created_at DESC) WHERE deleted_at IS NULL;
+CREATE TABLE shot_asset_relations (
+	shot_id UUID NOT NULL, 
+	shot_version_id UUID NOT NULL, 
+	asset_id UUID NOT NULL, 
+	asset_version_id UUID NOT NULL, 
+	relation_type VARCHAR(24) NOT NULL, 
+	created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL, 
+	id UUID NOT NULL, 
+	CONSTRAINT pk_shot_asset_relations PRIMARY KEY (id), 
+	CONSTRAINT uq_shot_asset_relation UNIQUE (shot_version_id, asset_version_id, relation_type), 
+	CONSTRAINT fk_shot_asset_relations_shot_id_shots FOREIGN KEY(shot_id) REFERENCES shots (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_shot_asset_relations_shot_version_id_shot_versions FOREIGN KEY(shot_version_id) REFERENCES shot_versions (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_shot_asset_relations_asset_id_assets FOREIGN KEY(asset_id) REFERENCES assets (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_shot_asset_relations_asset_version_id_asset_versions FOREIGN KEY(asset_version_id) REFERENCES asset_versions (id) ON DELETE RESTRICT
+);
+CREATE INDEX idx_shot_asset_asset ON shot_asset_relations (asset_id);
+CREATE INDEX idx_shot_asset_asset_version ON shot_asset_relations (asset_version_id);
+CREATE TABLE video_segments (
+	generation_batch_id UUID NOT NULL, 
+	project_id UUID NOT NULL, 
+	episode_id UUID NOT NULL, 
+	shot_id UUID NOT NULL, 
+	shot_version_id UUID NOT NULL, 
+	segment_no INTEGER NOT NULL, 
+	provider_task_id UUID, 
+	media_object_id UUID, 
+	status VARCHAR(24) DEFAULT 'PENDING' NOT NULL, 
+	duration_sec NUMERIC(8, 3), 
+	aspect_ratio VARCHAR(16) NOT NULL, 
+	input_snapshot JSONB NOT NULL, 
+	reused_from_segment_id UUID, 
+	deleted_at TIMESTAMP WITH TIME ZONE, 
+	deletion_batch_id UUID, 
+	purge_after TIMESTAMP WITH TIME ZONE, 
+	id UUID NOT NULL, 
+	created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+	updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+	CONSTRAINT pk_video_segments PRIMARY KEY (id), 
+	CONSTRAINT uq_video_segments_batch_no UNIQUE (generation_batch_id, segment_no), 
+	CONSTRAINT ck_video_segments_no CHECK (segment_no > 0), 
+	CONSTRAINT ck_video_segments_status CHECK (status IN ('PENDING','PLANNED','SUBMITTING','WAITING_PROVIDER','SUCCEEDED','FAILED','CANCELLED')), 
+	CONSTRAINT ck_video_segments_reuse_not_self CHECK (reused_from_segment_id IS NULL OR reused_from_segment_id <> id), 
+	CONSTRAINT fk_video_segments_generation_batch_id_video_generation_batches FOREIGN KEY(generation_batch_id) REFERENCES video_generation_batches (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_video_segments_project_id_projects FOREIGN KEY(project_id) REFERENCES projects (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_video_segments_episode_id_episodes FOREIGN KEY(episode_id) REFERENCES episodes (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_video_segments_shot_id_shots FOREIGN KEY(shot_id) REFERENCES shots (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_video_segments_shot_version_id_shot_versions FOREIGN KEY(shot_version_id) REFERENCES shot_versions (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_video_segments_provider_task_id_provider_tasks FOREIGN KEY(provider_task_id) REFERENCES provider_tasks (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_video_segments_media_object_id_media_objects FOREIGN KEY(media_object_id) REFERENCES media_objects (id) ON DELETE RESTRICT, 
+	CONSTRAINT fk_video_segments_reused_from_segment_id_video_segments FOREIGN KEY(reused_from_segment_id) REFERENCES video_segments (id) ON DELETE RESTRICT
+);
+CREATE INDEX idx_video_segments_batch_status ON video_segments (generation_batch_id, status) WHERE deleted_at IS NULL;
+CREATE INDEX idx_video_segments_episode_status ON video_segments (episode_id, status) WHERE deleted_at IS NULL;
+INSERT INTO event_cursors(stream_name, last_id) VALUES ('global', 0);

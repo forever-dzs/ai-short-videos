@@ -1,0 +1,141 @@
+.replacement-history-notice {
+  padding: 8px 10px;
+  border-radius: 6px;
+}
+
+.replacement-history-notice .ant-alert-icon {
+  font-size: 14px;
+}
+
+.replacement-history-notice .ant-alert-message {
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.replacement-restore-action {
+  display: inline-flex;
+}
+
+.replacement-restore-tooltip .ant-tooltip-inner {
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.replacement-history-empty {
+  padding: 24px 0;
+  color: rgba(0, 0, 0, 0.45);
+  font-size: 12px;
+  text-align: center;
+}
+
+.replacement-history-group {
+  padding: 8px 0 10px;
+  border-bottom: 1px solid #edf0f5;
+}
+
+.replacement-history-group:last-child {
+  border-bottom: 0;
+}
+
+.replacement-history-group-title {
+  padding: 4px 8px;
+  margin-bottom: 4px;
+  color: #53627a;
+  font-size: 11px;
+  font-weight: 600;
+  background: #f5f7fb;
+  border-radius: 6px;
+}
+
+.replacement-history-children {
+  padding-left: 12px;
+  margin: 2px 0 0 8px;
+  border-left: 2px solid #e5eaf2;
+}
+
+.replacement-history-child-label {
+  padding: 2px 0 3px 4px;
+  color: rgba(0, 0, 0, 0.45);
+  font-size: 11px;
+}
+
+.replacement-history-child {
+  margin-left: 2px;
+}
+
+.replacement-history-item.ant-list-item {
+  align-items: flex-start;
+  padding: 8px 8px 7px;
+  border-radius: 6px;
+  transition: background-color 0.2s ease;
+}
+
+.replacement-history-item.ant-list-item:hover {
+  background: #f8fafc;
+}
+
+.replacement-history-item .ant-list-item-meta {
+  min-width: 0;
+}
+
+.replacement-history-item .ant-list-item-meta-avatar {
+  margin-inline-end: 9px;
+  color: #6b7f9f;
+  font-size: 14px;
+}
+
+.replacement-history-item .ant-list-item-meta-title {
+  margin-bottom: 2px;
+}
+
+.replacement-history-item .ant-list-item-meta-title strong {
+  color: #253044;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.replacement-history-item .ant-tag {
+  padding-inline: 5px;
+  margin-inline-end: 4px;
+  font-size: 10px;
+  line-height: 17px;
+}
+
+.replacement-history-item .ant-list-item-meta-description {
+  color: #667085;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.replacement-history-item .drawer-stack {
+  gap: 2px;
+}
+
+.replacement-history-counts {
+  color: #738096;
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+.replacement-history-item code {
+  font-size: 10px;
+  word-break: break-all;
+}
+
+.replacement-history-item .ant-list-item-action {
+  margin-inline-start: 8px;
+}
+
+.replacement-history-item .ant-list-item-action > li {
+  padding-inline: 1px;
+}
+
+.replacement-history-item .ant-btn-link {
+  height: 24px;
+  padding-inline: 4px;
+  font-size: 11px;
+}
+
+.replacement-history-item .ant-btn-link .anticon {
+  font-size: 12px;
+}
