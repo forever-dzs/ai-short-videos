@@ -1,0 +1,1 @@
+"""User generation preference module."""

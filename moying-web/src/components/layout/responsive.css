@@ -1,0 +1,154 @@
+﻿@media (max-width: 1200px) {
+  .app-content {
+    padding: 18px 18px 36px;
+  }
+
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .create-page-grid,
+  .episode-detail-grid {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+
+}
+
+@media (max-width: 1024px) {
+  .login-page {
+    grid-template-columns: 1fr;
+  }
+
+  .login-brand-panel {
+    min-height: 250px;
+    padding: 32px;
+  }
+
+  .login-brand-copy h1 {
+    font-size: 30px;
+  }
+
+  .login-brand-copy p,
+  .login-feature-row,
+  .login-brand-foot {
+    display: none;
+  }
+
+  .login-form-panel {
+    padding: 28px;
+  }
+
+  .create-page-grid,
+  .episode-detail-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .create-side,
+  .episode-side-column {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .storyboard-grid {
+    grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  }
+
+}
+
+@media (max-width: 820px) {
+  .page-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .page-actions {
+    justify-content: flex-start;
+  }
+
+  .storyboard-summary,
+  .episode-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .storyboard-summary > div:nth-child(2),
+  .episode-summary > div:nth-child(2) {
+    border-right: 0;
+  }
+
+  .uploaded-novel-card {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .uploaded-novel-state {
+    width: 100%;
+  }
+
+  .create-side,
+  .episode-side-column,
+  .form-grid-two {
+    grid-template-columns: 1fr;
+  }
+
+  .filter-count {
+    margin-left: 0;
+  }
+}
+
+
+@media (max-width: 820px) {
+  .app-sider {
+    width: 72px !important;
+    min-width: 72px !important;
+    max-width: 72px !important;
+  }
+
+  .app-sider .ant-layout-sider-children {
+    overflow: hidden;
+  }
+
+  .app-sider .brand {
+    justify-content: center;
+    padding: 14px 12px;
+  }
+
+  .app-sider .brand > div:not(.brand-mark) {
+    display: none;
+  }
+
+  .app-sider .app-menu {
+    padding: 6px;
+  }
+
+  .app-sider .app-menu .ant-menu-title-content {
+    display: none;
+  }
+
+  .app-sider .sider-foot {
+    justify-content: center;
+    padding: 10px 8px;
+  }
+
+  .app-sider .sider-foot .user-meta,
+  .app-sider .sider-foot .ant-btn {
+    display: none;
+  }
+
+  .topbar {
+    padding: 0 12px;
+  }
+
+  .app-content {
+    padding: 16px 12px 32px;
+  }
+
+  .model-config-section {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .model-config-section .ant-table-wrapper {
+    overflow-x: auto;
+  }
+}
